@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Gestor de Biblioteca</title>
+    <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/2702/2702184.png">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #1a56db;
+            --primary-dark: #1141a3;
+            --success: #0e9f6e;
+            --danger: #e02424;
+            --warning: #c27803;
+            --bg: #f3f4f6;
+            --card: #ffffff;
+            --border: #e5e7eb;
+            --text: #111827;
+            --muted: #6b7280;
+        }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); }
+        .navbar-brand { font-family: 'Sora', sans-serif; font-size: 1.1rem; font-weight: 700; letter-spacing: -0.3px; }
+        .tab-btn { border: none; background: transparent; padding: 10px 28px; border-radius: 8px; font-weight: 500; color: var(--muted); transition: all .2s; cursor: pointer; }
+        .tab-btn.active { background: var(--primary); color: #fff; }
+        .tab-btn:hover:not(.active) { background: #e0e7ff; color: var(--primary); }
+        .tab-bar { background: #fff; border-radius: 12px; padding: 6px; display: flex; gap: 4px; box-shadow: 0 1px 4px rgba(0,0,0,.07); }
+        .card { border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+        .form-control { border-radius: 8px; border: 1px solid var(--border); font-size: 0.92rem; }
+        .form-control:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(26,86,219,.12); }
+        .form-label { font-size: .8rem; font-weight: 500; color: var(--muted); margin-bottom: 3px; }
+        .btn { border-radius: 8px; font-weight: 500; font-size: .9rem; }
+        .btn-primary { background: var(--primary); border: none; }
+        .btn-primary:hover { background: var(--primary-dark); }
+        .btn-success { background: var(--success); border: none; }
+        .btn-danger { background: var(--danger); border: none; }
+        table { font-size: .85rem; }
+        thead th { font-weight: 600; color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .5px; border-bottom: 2px solid var(--border); white-space: nowrap; }
+        td { vertical-align: middle !important; }
+        .badge-libre { background: #dcfce7; color: #166534; padding: 3px 10px; border-radius: 999px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+        .badge-prestado { background: #fef9c3; color: #854d0e; padding: 3px 10px; border-radius: 999px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+        .badge-baja { background: #fee2e2; color: #991b1b; padding: 3px 10px; border-radius: 999px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+        .badge-activo { background: #dcfce7; color: #166534; padding: 3px 10px; border-radius: 999px; font-size: .75rem; font-weight: 600; }
+        .badge-inactivo { background: #fee2e2; color: #991b1b; padding: 3px 10px; border-radius: 999px; font-size: .75rem; font-weight: 600; }
+        .row-baja { opacity: .5; }
+        .toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; }
+        .toast-msg { padding: 12px 20px; border-radius: 10px; color: #fff; font-size: .88rem; font-weight: 500; margin-bottom: 8px; animation: fadeIn .3s; box-shadow: 0 4px 12px rgba(0,0,0,.15); min-width: 260px; }
+        .toast-ok { background: var(--success); }
+        .toast-err { background: var(--danger); }
+        @keyframes fadeIn { from { opacity:0; transform: translateY(-8px); } to { opacity:1; transform: none; } }
+        .search-wrap { position: relative; }
+        .search-wrap input { padding-left: 36px; }
+        .search-wrap .ico { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+        .section-title { font-family: 'Sora', sans-serif; font-size: 1rem; font-weight: 700; margin-bottom: 0; }
+        .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin .6s linear infinite; vertical-align: middle; margin-right: 6px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .empty-state { text-align: center; padding: 40px 0; color: var(--muted); }
+        .empty-state .icon { font-size: 2.5rem; margin-bottom: 8px; }
+        .text-small { font-size: .78rem; color: var(--muted); }
+        .table-responsive { border-radius: 8px; overflow: auto; }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-dark mb-4" style="background:#111827;">
+    <div class="container">
+        <span class="navbar-brand">📚 Sistema Gestor de Biblioteca</span>
+        <span class="text-white-50" style="font-size:.82rem;" id="nav-info"></span>
+    </div>
+</nav>
+
+<div class="container pb-5">
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Tabs -->
+    <div class="tab-bar mb-4">
+        <button class="tab-btn active" onclick="switchTab('libros', this)">📖 Libros</button>
+        <button class="tab-btn" onclick="switchTab('usuarios', this)">👤 Usuarios</button>
+        <button class="tab-btn" onclick="switchTab('prestamos', this)">🔄 Préstamos</button>
+    </div>
+
+    <!-- ======= TAB LIBROS ======= -->
+    <div id="tab-libros">
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="card p-4">
+                    <p class="section-title mb-3">Nuevo Libro</p>
+                    <label class="form-label">Título *</label>
+                    <input type="text" id="l-tit" class="form-control mb-2" placeholder="Ej: El Principito">
+                    <label class="form-label">Autor *</label>
+                    <input type="text" id="l-aut" class="form-control mb-2" placeholder="Ej: Antoine de Saint-Exupéry">
+                    <label class="form-label">Género *</label>
+                    <input type="text" id="l-gen" class="form-control mb-2" placeholder="Ej: Literatura infantil">
+                    <label class="form-label">Editorial</label>
+                    <input type="text" id="l-edi" class="form-control mb-3" placeholder="Ej: Grupo Planeta">
+                    <button class="btn btn-primary w-100" onclick="guardarLibro(this)">Registrar Libro</button>
+                </div>
+            </div>
+            <div class="col-md-8">
+                <div class="card p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                        <p class="section-title">Catálogo de Libros</p>
+                        <div class="search-wrap">
+                            <span class="ico">🔍</span>
+                            <input type="text" id="buscar-libro" class="form-control" style="width:200px;" placeholder="Buscar..." oninput="buscarLibro()">
+                        </div>
+                    </div>
+                    <div class="table-responsive" id="tabla-libros-wrap">
+                        <div class="empty-state"><div class="icon">📚</div><div>Cargando libros...</div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======= TAB USUARIOS ======= -->
+    <div id="tab-usuarios" style="display:none;">
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="card p-4">
+                    <p class="section-title mb-3">Alta de Usuario</p>
+                    <label class="form-label">Nombre *</label>
+                    <input type="text" id="u-nom" class="form-control mb-2" placeholder="Nombre completo">
+                    <label class="form-label">Contraseña *</label>
+                    <input type="password" id="u-pass" class="form-control mb-2" placeholder="Contraseña">
+                    <label class="form-label">Teléfono</label>
+                    <input type="text" id="u-tel" class="form-control mb-2" placeholder="Ej: 8341234567">
+                    <label class="form-label">Dirección</label>
+                    <input type="text" id="u-dir" class="form-control mb-3" placeholder="Ej: Calle Juárez 123">
+                    <button class="btn btn-primary w-100" onclick="guardarUsuario(this)">Registrar Usuario</button>
+                </div>
+            </div>
+            <div class="col-md-8">
+                <div class="card p-4">
+                    <p class="section-title mb-3">Lista de Usuarios</p>
+                    <div class="table-responsive" id="tabla-usuarios-wrap">
+                        <div class="empty-state"><div class="icon">👤</div><div>Cargando usuarios...</div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======= TAB PRÉSTAMOS ======= -->
+    <div id="tab-prestamos" style="display:none;">
+        <div class="card p-4 mb-4">
+            <p class="section-title mb-3">Generar Nuevo Préstamo</p>
+            <div class="row g-2 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label">ID del Libro</label>
+                    <input type="number" id="p-lib" class="form-control" placeholder="Ej: 3">
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label">ID del Usuario</label>
+                    <input type="number" id="p-usu" class="form-control" placeholder="Ej: 1">
+                </div>
+                <div class="col-md-2">
+                    <button class="btn btn-success w-100" onclick="crearPrestamo(this)">Prestar</button>
+                </div>
+            </div>
+        </div>
+        <div class="card p-4">
+            <p class="section-title mb-3">Historial de Préstamos y Devoluciones</p>
+            <div class="table-responsive" id="tabla-prestamos-wrap">
+                <div class="empty-state"><div class="icon">🔄</div><div>Cargando historial...</div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal libros del usuario -->
+    <div class="modal fade" id="modalLibrosUsuario" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title" style="font-family:'Sora',sans-serif;font-weight:700;">📖 Libros en préstamo</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="modalLibrosBody">
+                    <div class="empty-state"><div>Cargando...</div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const IP = "24.199.94.37";
+    const API = {
+        libros:    `http://${IP}:30001`,
+        usuarios:  `http://${IP}:30002`,
+        prestamos: `http://${IP}:30003`
+    };
+
+    // ── Utilidades ──────────────────────────────────────
+    function toast(msg, tipo = 'ok') {
+        const c = document.getElementById('toastContainer');
+        const d = document.createElement('div');
+        d.className = `toast-msg toast-${tipo}`;
+        d.textContent = msg;
+        c.appendChild(d);
+        setTimeout(() => d.remove(), 3500);
+    }
+
+    function setLoading(btn, loading) {
+        if (!btn) return;
+        if (loading) { btn._orig = btn.innerHTML; btn.innerHTML = `<span class="spinner"></span>Procesando...`; btn.disabled = true; }
+        else { btn.innerHTML = btn._orig || btn.innerHTML; btn.disabled = false; }
+    }
+
+    function formatFecha(f) {
+        if (!f) return '—';
+        return new Date(f).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' });
+    }
+
+    function val(id) { return document.getElementById(id).value.trim(); }
+    function clear(...ids) { ids.forEach(id => document.getElementById(id).value = ''); }
+
+    // ── Tabs ────────────────────────────────────────────
+    const tabs = ['libros', 'usuarios', 'prestamos'];
+    function switchTab(tab, btn) {
+        tabs.forEach(t => document.getElementById(`tab-${t}`).style.display = 'none');
+        document.getElementById(`tab-${tab}`).style.display = 'block';
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        if (tab === 'libros')    cargarLibros();
+        if (tab === 'usuarios')  cargarUsuarios();
+        if (tab === 'prestamos') cargarPrestamos();
+    }
+
+    // ── LIBROS ──────────────────────────────────────────
+    let todosLosLibros = [];
+
+    async function cargarLibros() {
+        try {
+            const r = await fetch(`${API.libros}/libros`);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            const d = await r.json();
+            todosLosLibros = d.datos || [];
+            renderLibros(todosLosLibros);
+        } catch (e) {
+            document.getElementById('tabla-libros-wrap').innerHTML =
+                `<div class="empty-state text-danger">❌ Error al conectar con el servicio de libros.<br><small>${e.message}</small></div>`;
+        }
+    }
+
+    function buscarLibro() {
+        const q = val('buscar-libro').toLowerCase();
+        const filtrados = todosLosLibros.filter(l =>
+            (l.titulo||'').toLowerCase().includes(q) ||
+            (l.autor||'').toLowerCase().includes(q) ||
+            (l.editorial||'').toLowerCase().includes(q)
+        );
+        renderLibros(filtrados);
+    }
+
+    function renderLibros(libros) {
+        if (!libros.length) {
+            document.getElementById('tabla-libros-wrap').innerHTML =
+                `<div class="empty-state"><div class="icon">📚</div><div>No hay libros para mostrar.</div></div>`;
+            return;
+        }
+        const rows = libros.map(l => {
+            const bc = l.estado === 'Disponible' ? 'badge-libre' : l.estado === 'Prestado' ? 'badge-prestado' : 'badge-baja';
+            const accion = l.estado !== 'Baja'
+                ? `<button class="btn btn-sm btn-danger" onclick="bajaLibro(${l.id})">Baja</button>`
+                : `<span class="text-small"></span>`;
+            return `<tr class="${l.estado === 'Baja' ? 'row-baja' : ''}">
+                <td>${l.id}</td>
+                <td><strong>${l.titulo}</strong></td>
+                <td>${l.autor || '—'}</td>
+                <td>${l.genero || '—'}</td>
+                <td>${l.editorial || '—'}</td>
+                <td><span class="${bc}">${l.estado}</span></td>
+                <td>${accion}</td>
+            </tr>`;
+        }).join('');
+        document.getElementById('tabla-libros-wrap').innerHTML = `
+            <table class="table table-hover mb-0">
+                <thead><tr>
+                    <th>ID</th><th>Título</th><th>Autor</th><th>Género</th><th>Editorial</th><th>Estado</th><th>Acción</th>
+                </tr></thead>
+                <tbody>${rows}</tbody>
+            </table>`;
+    }
+
+    async function guardarLibro(btn) {
+        const titulo = val('l-tit'), autor = val('l-aut'), genero = val('l-gen'), editorial = val('l-edi');
+        if (!titulo || !autor || !genero) { toast('Título, autor y género son obligatorios', 'err'); return; }
+        setLoading(btn, true);
+        try {
+            const r = await fetch(`${API.libros}/nuevo-libro`, {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ titulo, autor, genero, editorial })
+            });
+            const d = await r.json();
+            if (!r.ok) throw new Error(d.error || 'Error desconocido');
+            toast('✅ ' + d.mensaje);
+            clear('l-tit','l-aut','l-gen','l-edi');
+            cargarLibros();
+        } catch (e) { toast('❌ ' + e.message, 'err'); }
+        setLoading(btn, false);
+    }
+
+    async function bajaLibro(id) {
+        if (!confirm('¿Dar de baja este libro? El registro se conserva en el historial.')) return;
+        try {
+            const r = await fetch(`${API.libros}/baja-libro/${id}`, { method: 'DELETE' });
+            const d = await r.json();
+            if (!r.ok) throw new Error(d.error);
+            toast('✅ ' + d.mensaje);
+            cargarLibros();
+        } catch (e) { toast('❌ ' + e.message, 'err'); }
+    }
+
+    // ── USUARIOS ─────────────────────────────────────────
+    async function cargarUsuarios() {
+        try {
+            const r = await fetch(`${API.usuarios}/usuarios`);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            const d = await r.json();
+            renderUsuarios(d.datos || []);
+        } catch (e) {
+            document.getElementById('tabla-usuarios-wrap').innerHTML =
+                `<div class="empty-state text-danger">❌ Error al conectar con el servicio de usuarios.<br><small>${e.message}</small></div>`;
+        }
+    }
+
+    function renderUsuarios(usuarios) {
+        if (!usuarios.length) {
+            document.getElementById('tabla-usuarios-wrap').innerHTML =
+                `<div class="empty-state"><div class="icon">👤</div><div>No hay usuarios registrados.</div></div>`;
+            return;
+        }
+        const rows = usuarios.map(u => `
+            <tr>
+                <td>${u.id}</td>
+                <td><strong>${u.nombre}</strong></td>
+                <td>${u.telefono || '—'}</td>
+                <td>${u.direccion || '—'}</td>
+                <td><span class="${u.activo ? 'badge-activo' : 'badge-inactivo'}">${u.activo ? 'Activo' : 'Dado de baja'}</span></td>
+                <td class="d-flex gap-1 flex-wrap">
+                    <button class="btn btn-sm btn-outline-primary" onclick="verLibrosUsuario(${u.id}, '${u.nombre.replace(/'/g,"\\'")}')">Mis libros</button>
+                    ${u.activo ? `<button class="btn btn-sm btn-danger" onclick="bajaUsuario(${u.id})">Inhabilitar</button>` : ''}
+                </td>
+            </tr>`).join('');
+        document.getElementById('tabla-usuarios-wrap').innerHTML = `
+            <table class="table table-hover mb-0">
+                <thead><tr>
+                    <th>ID</th><th>Nombre</th><th>Teléfono</th><th>Dirección</th><th>Estado</th><th>Acciones</th>
+                </tr></thead>
+                <tbody>${rows}</tbody>
+            </table>`;
+    }
+
+    async function guardarUsuario(btn) {
+        const nombre = val('u-nom'), password = val('u-pass');
+        const telefono = val('u-tel'), direccion = val('u-dir');
+        if (!nombre || !password) { toast('Nombre y contraseña son obligatorios', 'err'); return; }
+        setLoading(btn, true);
+        try {
+            const r = await fetch(`${API.usuarios}/nuevo-usuario`, {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ nombre, password, telefono, direccion })
+            });
+            const d = await r.json();
+            if (!r.ok) throw new Error(d.error || 'Error desconocido');
+            toast('✅ ' + d.mensaje);
+            clear('u-nom','u-pass','u-tel','u-dir');
+            cargarUsuarios();
+        } catch (e) { toast('❌ ' + e.message, 'err'); }
+        setLoading(btn, false);
+    }
+
+    async function bajaUsuario(id) {
+        if (!confirm('¿Inhabilitar este usuario?')) return;
+        try {
+            const r = await fetch(`${API.usuarios}/baja-usuario/${id}`, { method: 'DELETE' });
+            const d = await r.json();
+            if (!r.ok) throw new Error(d.error);
+            toast('✅ ' + d.mensaje);
+            cargarUsuarios();
+        } catch (e) { toast('❌ ' + e.message, 'err'); }
+    }
+
+    async function verLibrosUsuario(id, nombre) {
+        document.getElementById('modalLibrosBody').innerHTML = '<div class="empty-state">Cargando...</div>';
+        const modal = new bootstrap.Modal(document.getElementById('modalLibrosUsuario'));
+        document.querySelector('#modalLibrosUsuario .modal-title').textContent = `📖 Libros de ${nombre}`;
+        modal.show();
+        try {
+            const r = await fetch(`${API.usuarios}/usuario/${id}/libros`);
+            const d = await r.json();
+            const libros = d.datos || [];
+            if (!libros.length) {
+                document.getElementById('modalLibrosBody').innerHTML =
+                    '<div class="empty-state"><div class="icon">✅</div><div>Este usuario no tiene libros en préstamo actualmente.</div></div>';
+                return;
+            }
+            const rows = libros.map(l => `
+                <tr>
+                    <td><strong>${l.titulo}</strong></td>
+                    <td>${l.autor}</td>
+                    <td>${l.genero || '—'}</td>
+                    <td>${formatFecha(l.fecha_inicio)}</td>
+                </tr>`).join('');
+            document.getElementById('modalLibrosBody').innerHTML = `
+                <table class="table table-sm">
+                    <thead><tr><th>Título</th><th>Autor</th><th>Género</th><th>Desde</th></tr></thead>
+                    <tbody>${rows}</tbody>
+                </table>`;
+        } catch (e) {
+            document.getElementById('modalLibrosBody').innerHTML = `<div class="text-danger">Error: ${e.message}</div>`;
+        }
+    }
+
+    // ── PRÉSTAMOS ────────────────────────────────────────
+    async function cargarPrestamos() {
+        try {
+            const r = await fetch(`${API.prestamos}/historial`);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            const d = await r.json();
+            renderPrestamos(d.datos || []);
+        } catch (e) {
+            document.getElementById('tabla-prestamos-wrap').innerHTML =
+                `<div class="empty-state text-danger">❌ Error al conectar con el servicio de préstamos.<br><small>${e.message}</small></div>`;
+        }
+    }
+
+    function renderPrestamos(prestamos) {
+        if (!prestamos.length) {
+            document.getElementById('tabla-prestamos-wrap').innerHTML =
+                `<div class="empty-state"><div class="icon">🔄</div><div>No hay préstamos registrados.</div></div>`;
+            return;
+        }
+        const rows = prestamos.map(p => `
+            <tr>
+                <td><strong>${p.titulo}</strong></td>
+                <td>${p.nombre}</td>
+                <td>${formatFecha(p.fecha_inicio)}</td>
+                <td>
+                    ${p.devuelto
+                        ? '<span class="badge-libre">Devuelto ✓</span>'
+                        : `<button class="btn btn-sm btn-warning" style="font-size:.8rem;" onclick="devolver(${p.id}, ${p.libro_id})">Registrar devolución</button>`
+                    }
+                </td>
+            </tr>`).join('');
+        document.getElementById('tabla-prestamos-wrap').innerHTML = `
+            <table class="table table-hover mb-0">
+                <thead><tr><th>Libro</th><th>Usuario</th><th>Fecha Préstamo</th><th>Estado / Acción</th></tr></thead>
+                <tbody>${rows}</tbody>
+            </table>`;
+    }
+
+    async function crearPrestamo(btn) {
+        const libro_id = val('p-lib'), usuario_id = val('p-usu');
+        if (!libro_id || !usuario_id) { toast('Ingresa el ID del libro y del usuario', 'err'); return; }
+        setLoading(btn, true);
+        try {
+            const r = await fetch(`${API.prestamos}/nuevo-prestamo`, {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ libro_id: parseInt(libro_id), usuario_id: parseInt(usuario_id) })
+            });
+            const d = await r.json();
+            if (!r.ok) throw new Error(d.error || 'Error desconocido');
+            toast('✅ ' + d.mensaje);
+            clear('p-lib','p-usu');
+            cargarPrestamos();
+        } catch (e) { toast('❌ ' + e.message, 'err'); }
+        setLoading(btn, false);
+    }
+
+    async function devolver(id, libro_id) {
+        if (!confirm('¿Confirmar devolución del libro?')) return;
+        try {
+            const r = await fetch(`${API.prestamos}/devolver/${id}`, {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ libro_id })
+            });
+            const d = await r.json();
+            if (!r.ok) throw new Error(d.error);
+            toast('✅ ' + d.mensaje);
+            cargarPrestamos();
+        } catch (e) { toast('❌ ' + e.message, 'err'); }
+    }
+
+    // ── Init ────────────────────────────────────────────
+    document.addEventListener('DOMContentLoaded', () => {
+        //document.getElementById('nav-info').textContent = `Servidor: ${IP}`;
+        cargarLibros();
+    });
+</script>
+</body>
+</html>
